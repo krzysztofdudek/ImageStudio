@@ -1,0 +1,40 @@
+name: Pages
+
+# The product page in site/, published to GitHub Pages when a release is published, or by hand.
+# GitHub Pages serves a repository's page for free only while the repository is public.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The page links to this repository's releases, or says the first one is coming
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed -i "s#{repository}#${GITHUB_REPOSITORY}#g" site/index.html
+          if ! gh release view --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            sed -i -e "s#/releases/latest\" title=\"The releases page on GitHub\">Take the darkroom home#\" title=\"The repository on GitHub\">The first release is coming soon#" -e "s#>Download for Mac · free<#>Coming soon · free<#" site/index.html
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nightroom — a darkroom on your Mac</title>
+<meta name="description" content="Nightroom makes pictures, clips and music with open models on your own Mac. Free, no account, nothing leaves your Mac.">
+<style>
+:root { --safe:#F8D794; --dim:#C9A95F; --blood:#16151A; --paper:#E7DECB; --gold:#F8D794; --ink:#0B0B0D; --panel:#16151A; --lit:#332F26; --gray:#8C8678; }
+* { box-sizing:border-box }
+html { scroll-behavior:smooth; overflow-x:clip } body { overflow-x:clip }
+body { margin:0; background:var(--ink); color:var(--paper); font-family:"Avenir Next", "Helvetica Neue", sans-serif; overflow-x:hidden; cursor:none }
+canvas { cursor:none } a, button, .print, .dial, .scissors, #sell, #radio, .door { cursor:pointer } input { cursor:text }
+#lamp { position:fixed; left:0; top:0; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; pointer-events:none; z-index:100;
+  background:radial-gradient(circle, #fff 0 18%, var(--gold) 32%, transparent 70%); mix-blend-mode:screen; filter:blur(.3px) }
+.grain { position:fixed; inset:-50%; pointer-events:none; z-index:90; opacity:.13; animation:grain 1s steps(6) infinite;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") }
+@keyframes grain { 0%{transform:translate(0,0)} 20%{transform:translate(-6%,4%)} 40%{transform:translate(5%,-7%)} 60%{transform:translate(-3%,8%)} 80%{transform:translate(8%,2%)} 100%{transform:translate(0,0)} }
+.label { font-family:"American Typewriter", "Courier New", monospace; font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--safe) }
+section { position:relative; min-height:100vh; padding:9vh 6vw }
+
+/* 1. the dark wall */
+#wall { height:100vh; overflow:hidden; padding:0 }
+#wall .prints { position:absolute; inset:-4vh -4vw; display:grid; grid-template-columns:repeat(6,1fr); gap:2.2vw; padding:4vw; transform:rotate(-3deg) scale(1.06) }
+#wall .prints img { width:100%; aspect-ratio:1; object-fit:cover; filter:sepia(.35) contrast(1.05); box-shadow:0 10px 30px #000 }
+#wall .night { position:absolute; inset:0; background:radial-gradient(circle 210px at var(--x,50%) var(--y,50%), rgba(248,215,148,0) 0, rgba(22,21,26,.55) 38%, rgba(11,11,13,.985) 70%); pointer-events:none }
+#wall .title { position:absolute; left:6vw; right:6vw; bottom:9vh; z-index:3; pointer-events:none }
+#wall h1 { font-family:"Bodoni 72", "Didot", serif; font-weight:400; font-size:clamp(56px, 12vw, 190px); line-height:.82; margin:0; letter-spacing:-.04em; color:var(--paper); mix-blend-mode:difference }
+#wall h1 i { font-style:italic; color:var(--safe); mix-blend-mode:normal }
+#wall .sub { font-family:"American Typewriter", monospace; font-size:clamp(14px,1.4vw,19px); margin-top:34px; color:#C8C0AE; max-width:34ch }
+#wall .hint { position:absolute; right:6vw; top:8vh; text-align:right; pointer-events:none }
+#wall .hint b { display:block; font-family:"Bodoni 72", serif; font-weight:400; font-size:28px; color:var(--paper); font-style:italic; text-transform:none; letter-spacing:0 }
+
+/* 2. the enlarger */
+#enlarger { display:grid; grid-template-columns: 1fr 1.1fr; gap:6vw; align-items:center; background:radial-gradient(ellipse at 70% 10%, #1B1A1F 0, var(--ink) 60%) }
+#enlarger h2, #chem h2, #brush h2, #line h2, #cut h2 { font-family:"Bodoni 72", "Didot", serif; font-weight:400; font-size:clamp(40px,5.6vw,92px); line-height:.9; margin:14px 0 18px; letter-spacing:-.03em }
+#enlarger h2 em, #chem h2 em, #brush h2 em, #line h2 em, #cut h2 em { color:var(--safe) }
+.say { font-size:17px; line-height:1.55; color:#C8C0AE; max-width:40ch }
+.type { margin-top:26px; display:flex; border-bottom:1px solid #332F26 }
+#enlarger > *, #brush > * { min-width:0 }
+.type input { min-width:0; flex:1; background:transparent; border:0; color:var(--paper); font:24px "American Typewriter", monospace; padding:12px 0; outline:none }
+.type button { background:var(--safe); color:#0B0B0D; border:0; font:700 13px "Avenir Next", sans-serif; letter-spacing:.2em; text-transform:uppercase; padding:0 18px }
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px } .chips button { background:transparent; color:var(--paper); border:1px solid var(--lit); border-radius:999px; padding:7px 13px; font:13px "Avenir Next", sans-serif } .chips button:hover { border-color:var(--gold); color:var(--gold) }
+.made { position:absolute; left:9%; right:9%; bottom:-34px; font:13px "American Typewriter", monospace; color:#B7AF9C; text-align:center }
+.small { font-size:13px; color:#B7AF9C; margin-top:12px; font-family:"American Typewriter", monospace; line-height:1.5 }
+.tray { margin-bottom:40px; position:relative; aspect-ratio:1.25; border-radius:18px; background:linear-gradient(160deg,#1B1A1F,#0B0B0D); box-shadow: inset 0 0 0 10px #332F26, inset 0 20px 60px #000, 0 40px 80px #000; padding:9%; overflow:visible }
+.tray .liquid { position:absolute; inset:10px; border-radius:12px; background:rgba(248,215,148,.05); filter:url(#ripple) }
+.tray .sheet { position:relative; width:100%; height:100%; background:#E7DECB; box-shadow:0 6px 20px #000a; transform:rotate(-1.5deg); overflow:hidden }
+.tray .sheet img { width:100%; height:100%; object-fit:cover; opacity:0; filter:sepia(1) contrast(.4) brightness(1.6) blur(3px) }
+.tray .sheet.dev img { animation:develop 7s ease-out forwards }
+@keyframes develop { 0%{opacity:0; filter:sepia(1) contrast(.3) brightness(1.8) blur(4px)} 35%{opacity:.6; filter:sepia(.9) contrast(.7) brightness(1.3) blur(1.5px)} 100%{opacity:1; filter:none} }
+.tray .clock { position:absolute; right:22px; bottom:16px; font:600 14px "American Typewriter", monospace; color:var(--safe); text-shadow:0 0 8px rgba(248,215,148,.5) }
+
+/* 3. the clothesline: the night */
+#line, #chem { padding-bottom:110px } #line { background:linear-gradient(180deg, var(--ink) 0, #121218 40%, #1d1c22 75%, #3a3324 100%); padding-bottom:4vh }
+#line .hour { font-family:"Bodoni 72", serif; font-size:clamp(48px,7vw,110px); line-height:1; color:var(--gold); opacity:.5; position:absolute; right:0; top:-1.2em; font-variant-numeric:tabular-nums; pointer-events:none }
+.cord { position:relative; margin-top:6vh; height:clamp(430px, 36vw, 580px) }
+.cord svg { position:absolute; inset:0; width:100%; height:100% }
+.print:focus-visible { outline:2px solid var(--gold); outline-offset:6px } .print { position:absolute; width:clamp(104px,10.5vw,200px); transform-origin:50% -18px; animation:swing 5s ease-in-out infinite; transition: filter .3s }
+.print img { width:100%; display:block; border:7px solid var(--paper); border-bottom-width:26px; box-shadow:0 18px 30px #0009 }
+.print .peg { position:absolute; left:50%; top:-22px; width:12px; height:30px; margin-left:-6px; background:#C9A95F; border-radius:3px; box-shadow: inset -3px 0 0 #8a7442 }
+.print .tag { position:absolute; left:10px; bottom:5px; font:11px "American Typewriter", monospace; color:#6B665C }
+.print.kept, .print:hover, .print:focus-visible { z-index:5 } .print.kept .peg { background:var(--ink); box-shadow:0 0 0 2px var(--gold) } .print.kept img { outline:3px solid var(--gold); outline-offset:3px }
+.print.kept::after { content:"✓ kept"; position:absolute; right:12px; top:14px; font:700 11px "Avenir Next", sans-serif; letter-spacing:.06em; color:var(--ink); background:var(--gold); padding:2px 7px; border-radius:4px }
+@keyframes swing { 0%,100%{ transform:rotate(-2.2deg) } 50%{ transform:rotate(2.2deg) } }
+#line { display:flow-root } #line .dawn { position:relative; display:block; width:fit-content; margin:2vh 0 0 auto; font:14px "American Typewriter", monospace; color:var(--paper); background:rgba(11,11,13,.72); padding:8px 12px; border-radius:8px }
+
+/* 4. paint the change */
+#brush { display:grid; grid-template-columns: 1.1fr 1fr; gap:6vw; align-items:center; background:#0B0B0D }
+#brush canvas { width:100%; max-width:calc(78vh * .8); height:auto; aspect-ratio:4/5; display:block; border:10px solid var(--paper); border-bottom-width:40px; box-shadow:0 30px 70px #000; background:#222; touch-action:pan-y } #brush canvas.rubbing { touch-action:none } .rubbtn { display:none; margin-top:12px }
+@media (hover:none) { .rubbtn { display:inline-block } }
+.spoken { margin-top:22px; font:22px "American Typewriter", monospace; color:var(--paper); border-left:3px solid var(--safe); padding-left:16px }
+.again { margin-top:18px; background:none; border:1px solid #332F26; color:#C8C0AE; padding:9px 16px; font:12px "Avenir Next", sans-serif; letter-spacing:.18em; text-transform:uppercase }
+
+/* 5. the chemistry shelf */
+#chem { background:radial-gradient(ellipse at 50% 120%, #1B1A1F 0, var(--ink) 60%) }
+.shelf { display:flex; gap:3vw; align-items:flex-end; margin-top:6vh; padding-bottom:22px; border-bottom:10px solid #332F26; flex-wrap:wrap }
+.bottle { width:clamp(90px,10vw,140px); text-align:center; transition: opacity .4s, filter .4s, transform .4s }
+.bottle .glass { position:relative; height:clamp(170px,22vh,240px); border-radius:18px 18px 12px 12px; background:rgba(255,255,255,.04); border:2px solid rgba(244,236,220,.25); overflow:hidden }
+.bottle .glass::before { content:""; position:absolute; left:30%; right:30%; top:-2px; height:18px; background:#211F1A; border-radius:0 0 4px 4px }
+.bottle .fill { position:absolute; left:0; right:0; bottom:0; background:linear-gradient(180deg, #FBE2AD, #C9A95F); transition:height .6s cubic-bezier(.3,1.4,.5,1), background .4s }
+.bottle .paper { position:absolute; left:10%; right:10%; top:36%; background:var(--paper); color:#16151A; padding:8px 4px; font:600 11px "Avenir Next", sans-serif; line-height:1.25; transform:rotate(-2deg) }
+.bottle .paper small { display:block; font:10px "American Typewriter", monospace; color:#6B665C; margin-top:3px }
+.bottle .t { margin-top:12px; font:12px "American Typewriter", monospace; color:#C8C0AE; min-height:32px }
+.bottle.no { opacity:.28; filter:grayscale(1) blur(.5px); transform:translateY(6px) }
+.bottle.sold .paper { text-decoration:line-through; opacity:.4 }
+.controls { display:flex; gap:5vw; align-items:center; margin-top:6vh; flex-wrap:wrap }
+.dial { touch-action:none; width:130px; height:130px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #332F26, #0B0B0D); border:2px solid #332F26; position:relative; box-shadow:0 10px 30px #000, inset 0 0 20px #000 }
+.dial .needle { position:absolute; left:50%; top:50%; width:4px; height:52px; margin:-52px 0 0 -2px; background:var(--safe); border-radius:2px; transform-origin:50% 100%; transition:transform .5s cubic-bezier(.3,1.5,.5,1); box-shadow:0 0 10px var(--safe) }
+.dial span { position:absolute; font:12px "American Typewriter", monospace; color:#8C8678; padding:4px } .dial span.on { color:var(--gold) }
+.gb { font-family:"Bodoni 72", serif; font-size:64px; line-height:1 }
+.gb small { display:block; font:12px "American Typewriter", monospace; color:#8C8678; letter-spacing:.14em; text-transform:uppercase }
+.sell { display:flex; gap:14px; align-items:center; font:15px "Avenir Next", sans-serif; color:#C8C0AE }
+.sell .sw { width:56px; height:30px; border-radius:15px; background:#211F1A; position:relative; transition:background .3s }
+.sell .sw::after { content:""; position:absolute; top:4px; left:4px; width:22px; height:22px; border-radius:50%; background:var(--paper); transition:left .3s }
+.sell .sw.on { background:var(--safe) } .sell .sw.on::after { left:30px }
+
+/* 6. cut the cable */
+#cut { display:flex; flex-direction:column; justify-content:center; background:var(--ink); overflow:hidden }
+.cable { position:relative; height:220px; margin:6vh 0 4vh }
+.cable svg { width:100%; height:100% }
+.cuthint { text-align:center; font:13px "American Typewriter", monospace; color:var(--gold); min-height:18px; margin-top:-3vh } .plug { background:none; border:0; color:#B7AF9C; text-decoration:underline; font:13px "Avenir Next", sans-serif; margin-left:12px }
+.scissors { position:absolute; left:50%; top:50%; font-size:46px; transform:translate(-50%,-50%) rotate(-90deg); transition: transform .3s; user-select:none }
+.scissors:hover { transform:translate(-50%,-50%) rotate(-90deg) scale(1.15) }
+.counter { font-family:"Bodoni 72", serif; font-size:clamp(90px,16vw,240px); line-height:.9; color:var(--paper); font-variant-numeric:tabular-nums }
+.counter small { font:14px "American Typewriter", monospace; color:var(--safe); letter-spacing:.2em; text-transform:uppercase; display:block; margin-top:8px }
+.take { display:flex; margin-top:5vh; gap:24px; align-items:center; flex-wrap:wrap; scroll-margin-top:30vh }
+.take a { background:var(--paper); color:#0B0B0D; text-decoration:none; font:700 15px "Avenir Next", sans-serif; letter-spacing:.16em; text-transform:uppercase; padding:20px 30px; box-shadow: 0 0 0 1px var(--paper), 10px 10px 0 var(--safe) }
+.take span { font:15px "American Typewriter", monospace; color:#C8C0AE; max-width:42ch; line-height:1.6 }
+
+.door { transition:opacity .3s, transform .3s } .door.away { opacity:0; transform:translateY(-8px); pointer-events:none } .door { position:fixed; top:18px; right:22px; z-index:60; background:var(--gold); color:var(--ink); text-decoration:none; font:700 12px "Avenir Next", sans-serif; letter-spacing:.14em; text-transform:uppercase; padding:11px 16px; border-radius:10px; box-shadow:0 8px 24px #0008 }
+/* radio */
+#radio { position:fixed; right:22px; bottom:22px; z-index:50; display:flex; align-items:center; gap:10px; background:#16151A; border:1px solid #332F26; padding:10px; border-radius:30px; max-width:44px; overflow:hidden; white-space:nowrap; transition:max-width .3s } #radio:hover, #radio:focus-visible, #radio.on { max-width:320px; padding-right:14px } #radio i { flex:none } #radio span { opacity:0; transition:opacity .2s } #radio:hover span, #radio:focus-visible span, #radio.on span { opacity:1 } #radio { font:12px "American Typewriter", monospace; color:#C8C0AE }
+#radio i { width:22px; height:22px; border-radius:50%; background:var(--safe); display:grid; place-items:center; color:#0B0B0D; font-style:normal; font-size:11px }
+#radio.on i { animation:pulse 1s infinite }
+@keyframes pulse { 50% { box-shadow:0 0 0 8px rgba(248,215,148,.18) } }
+.fact { position:absolute; left:6vw; bottom:5vh; font:11px "American Typewriter", monospace; color:#6B665C; letter-spacing:.1em }
+@media (max-width:820px) { .type { flex-wrap:wrap } .type input { flex-basis:100% } .type button { flex:1; padding:12px } .dial { width:160px; height:160px } .cord { height:auto; display:flex; gap:18px; overflow-x:auto; padding:34px 4px 18px; scroll-snap-type:x mandatory } .cord svg { display:none } .cord .print { position:relative; left:auto !important; top:auto !important; flex:0 0 58vw; scroll-snap-align:center } #line .hour { top:-0.2em; font-size:44px } #enlarger, #brush { grid-template-columns:1fr } #wall .prints { grid-template-columns:repeat(3,1fr) } .door { top:auto; bottom:0; left:0; right:0; border-radius:0; text-align:center; padding:15px } body { padding-bottom:52px } #radio { display:none } }
+@media (hover:none), (max-width:820px) { #wall .hint { display:none } }
+@media (hover:none), (max-width:820px) { body, a, button, input, canvas, .print, .dial, .scissors { cursor:auto } #lamp { display:none } }
+@media (prefers-reduced-motion: reduce) { .print, .grain, #radio.on i { animation:none } .tray .sheet.dev img { animation:none; opacity:1; filter:none } html { scroll-behavior:auto } }
+</style>
+</head>
+<body>
+<div id="lamp"></div>
+<a class="door" href="#get">Download for Mac · free</a>
+<div class="grain"></div>
+<svg width="0" height="0" style="position:absolute"><filter id="ripple"><feTurbulence id="turb" type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="18"/></filter></svg>
+
+<section id="wall">
+  <div class="prints" id="prints"></div>
+  <div class="night"></div>
+  <div class="hint label" style="top:12vh">Move the safelight<b>there is something on the wall</b></div>
+  <div class="title">
+    <div class="label">Nightroom · 0.1.0 · for Mac</div>
+    <h1>The dark<i>room</i><br>is your Mac.</h1>
+    <div class="sub">Nightroom makes pictures, clips and music with open models on your own Mac. Free, no account, and nothing you make leaves it.</div>
+    <div class="small" style="margin-top:14px">Free · 19 MB · a Mac with Apple silicon and 16 GB · macOS 14 or newer · opens once via System Settings › Open Anyway</div>
+  </div>
+</section>
+
+<section id="enlarger">
+  <div>
+    <div class="label">1 · The enlarger</div>
+    <h2>Say what<br>should <em>develop</em>.</h2>
+    <p class="say">You write a sentence. Your Mac draws it, with an open model that lives on its own disk. No account, no queue on someone else's server.</p>
+    <div class="type"><input id="idea" value="an old fisherman mending a net" aria-label="What should develop" autocomplete="off"><button id="go">Expose</button></div>
+    <div class="chips" id="chips"></div>
+    <div class="small" id="honest">On this page the tray shows a print the studio already made. On your Mac it draws a new one, in 1½ to 4½ minutes.</div>
+  </div>
+  <div class="tray"><div class="liquid"></div><div class="sheet" id="sheet"><img id="print" alt=""></div><div class="clock" id="tclock">00:00</div><div class="made" id="made"></div></div>
+</section>
+
+<section id="line">
+    <div class="label">2 · The night shift</div>
+  <h2>Leave your ideas.<br>Sleep. <em>Hang them up</em> at dawn.</h2>
+  <p class="say">The studio works through the list by itself, in every model you have, and stops when the Mac needs its memory back. Click the prints you keep.</p>
+  <div class="small">These eight are prints the studio made earlier, hung at the times each took on a 48 GB Mac.</div>
+  <div class="cord" id="cord"><div class="hour" id="hour">22:41</div><svg viewBox="0 0 1000 200" preserveAspectRatio="none"><path d="M0,20 Q500,70 1000,20" stroke="#C9A95F" stroke-width="2" fill="none"/></svg></div>
+  <div class="dawn" id="dawn">8 prints done by 23:09, in 28 minutes of drawing · the Mac rested until you woke at 07:12 · a night put together from real times</div>
+</section>
+
+<section id="brush">
+  <div><canvas id="cv" width="800" height="1000" aria-label="The fisherman before the change; rub to show it after"></canvas><button class="again rubbtn" id="rubbtn">Rub with a finger</button></div>
+  <div>
+    <div class="label">3 · Dodge and burn, by sentence</div>
+    <h2>Keep what you like.<br><em>Paint</em> the rest.</h2>
+    <p class="say">Press and rub the sweater. Underneath is the same man, the same pier, the same light: only what the sentence named has changed.</p>
+    <div class="spoken">“Change only the colour of the sweater to a deep dark red. Keep the face, the hands, the net and the pier exactly as they are.”</div>
+    <div class="small">MOSS Image, about 3½ minutes on a 48 GB Mac. In Nightroom you say it; here you rub it.</div>
+    <button class="again" id="again">Dry the print again</button>
+  </div>
+</section>
+
+<section id="chem">
+  <div class="label">4 · The chemistry</div>
+  <h2>What fits<br><em>your</em> Mac.</h2>
+  <p class="say">Turn the dial, or press its numbers, to your Mac's memory. A bottle that will not work there goes cloudy. Every time shown was measured; “fits” is worked out from the measured memory.</p>
+  <div class="controls">
+    <div class="dial" id="dial" role="slider" aria-label="Memory of your Mac" aria-valuemin="16" aria-valuemax="48" tabindex="0"><div class="needle" id="needle"></div><span data-gb="16" style="left:9%;top:66%">16</span><span data-gb="24" style="left:15%;top:15%">24</span><span data-gb="36" style="right:15%;top:15%">36</span><span data-gb="48" style="right:9%;top:66%">48</span></div>
+    <div class="gb" id="gb">16<small>GB · your Mac? turn the dial</small></div>
+    <div class="sell" id="sell" role="switch" aria-checked="false" tabindex="0"><div class="sw" id="sw"></div>I will sell what I make</div>
+  </div>
+  <div class="shelf" id="shelf"></div>
+</section>
+
+<section id="cut">
+  <div class="label">5 · The last thing</div>
+  <h2>Cut the <em>cable</em>.</h2>
+  <p class="say">The internet only brings the models to your Mac. Wait until this one is here, then cut.</p>
+  <div class="cable" id="cable"><svg viewBox="0 0 1000 220" preserveAspectRatio="none"><path id="wL" d="M0,110 C200,60 300,160 500,110" stroke="#8C8678" stroke-width="7" fill="none" stroke-linecap="round"/><path id="wR" d="M500,110 C700,60 800,160 1000,110" stroke="#8C8678" stroke-width="7" fill="none" stroke-linecap="round"/></svg><div class="scissors" id="scissors" role="button" tabindex="0" aria-label="Cut the cable">✂︎</div></div>
+  <div class="cuthint" id="cuthint"></div>
+  <div class="counter" id="counter">0.0 GB<small>coming in: the first model, once · 12 GB</small></div>
+  <div class="take" id="get"><a href="https://github.com/{repository}/releases/latest" title="The releases page on GitHub">Take the darkroom home</a><span>Free and open source · a 19 MB download · Apple silicon, 16 GB of memory, macOS 14 or newer. The first opening asks once: System Settings › Privacy & Security › Open Anyway, because the studio is not sold through Apple.</span></div>
+</section>
+
+<div id="radio" role="button" tabindex="0" aria-label="Play the darkroom radio, music Nightroom made"><i>▶</i><span>darkroom radio · made by Nightroom</span></div>
+<audio id="music" src="p/radio.m4a" loop></audio>
+
+<script>
+const $ = s => document.querySelector(s), P = n => `p/${n}.jpg`;
+const all = ["show-portrait","show-dog","show-hero","show-landscape","show-street","show-potter","show-illustration-krea","show-fantasy"];
+// 1. the wall under the safelight
+$("#prints").innerHTML = [...all, ...all, ...all].map(n => `<img src="${P(n)}" alt="">`).join("");
+const wall = $("#wall"), lamp = $("#lamp");
+let moved = 0; const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function light(x, y) { const r = wall.getBoundingClientRect(); wall.style.setProperty("--x", x - r.left + "px"); wall.style.setProperty("--y", y - r.top + "px"); }
+(function wander(t) { if (!still && performance.now() - moved > 2500) { const r = wall.getBoundingClientRect(); light(r.left + r.width * (.5 + .32 * Math.sin(t / 2300)), r.top + r.height * (.42 + .22 * Math.sin(t / 1700))); } requestAnimationFrame(wander); })(0);
+addEventListener("pointermove", e => { moved = performance.now();
+  lamp.style.transform = `translate(${e.clientX}px,${e.clientY}px)`;
+  light(e.clientX, e.clientY);
+});
+// 2. the enlarger: a word finds the print the studio made for it
+const words = [["fisherman","show-portrait"],["fisher","show-portrait"],["net","show-portrait"],["pier","show-portrait"],["old","show-portrait"],["man","show-portrait"],
+  ["dog","show-dog"],["terrier","show-dog"],["raincoat","show-dog"],["puppy","show-dog"],["rain","show-dog"],["cabin","show-hero"],["laptop","show-hero"],["coffee","show-hero"],["misty","show-hero"],
+  ["mountain","show-landscape"],["mountains","show-landscape"],["alps","show-landscape"],["lake","show-landscape"],["boat","show-landscape"],["sunrise","show-landscape"],
+  ["lisbon","show-street"],["street","show-street"],["tram","show-street"],["city","show-street"],["film","show-street"],["potter","show-potter"],["pottery","show-potter"],["clay","show-potter"],["woman","show-potter"],["workshop","show-potter"],
+  ["fox","show-illustration-krea"],["book","show-illustration-krea"],["fireflies","show-illustration-krea"],["storybook","show-illustration-krea"],["island","show-fantasy"],["waterfall","show-fantasy"],["clouds","show-fantasy"],["tower","show-fantasy"],["fantasy","show-fantasy"]];
+let ticking;
+const MADE = { "show-portrait":"an old fisherman mending a net on a wooden pier", "show-dog":"a scruffy terrier in a yellow raincoat on a wet pavement", "show-hero":"a laptop in a cabin by a misty lake", "show-landscape":"a mountain lake at sunrise in the Alps", "show-street":"a street in Lisbon in the evening, on film", "show-potter":"a young potter in her workshop", "show-illustration-krea":"a fox reading a book under a tree at night", "show-fantasy":"a floating island with a waterfall" };
+const CHIPS = ["a dog in a raincoat", "mountains", "a tram in Lisbon", "a fox with a book", "a potter", "a floating island"];
+$("#chips").innerHTML = CHIPS.map(c => `<button type="button">${c}</button>`).join("");
+$("#chips").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("#idea").value = b.textContent; expose(); };
+function expose() {
+  const v = $("#idea").value.trim() || "an old fisherman mending a net"; $("#idea").value = v;
+  const said = v.toLowerCase().match(/[a-z]+/g) || [], hit = words.find(([w]) => said.includes(w)), n = hit ? hit[1] : all[Math.floor(Math.random() * all.length)];
+  const s = $("#sheet"); s.classList.remove("dev"); void s.offsetWidth; $("#print").src = P(n); s.classList.add("dev");
+  let t = 0; clearInterval(ticking); const end = 120 + Math.floor(Math.random() * 110);
+  ticking = setInterval(() => { t = Math.min(end, t + 3); $("#tclock").textContent = `${String(Math.floor(t/60)).padStart(2,"0")}:${String(t%60).padStart(2,"0")} · 30× faster here`; if (t >= end) clearInterval(ticking); }, 100);
+  $("#made").textContent = `Made for: “${MADE[n]}”`;
+  $("#honest").textContent = hit ? "A print the studio made earlier, on a 48 GB Mac. On yours it draws a new one from all your words, in 1½ to 4½ minutes." : `None of the 8 prints on this page is “${v}”. This one was made for “${MADE[n]}”. On your Mac you would get yours.`;
+  if (innerWidth < 820) $(".tray").scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
+}
+new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); if (!$("#sheet").classList.contains("dev")) expose(); } }, { threshold:.5 }).observe($(".tray"));
+$("#go").onclick = expose; $("#idea").onkeydown = e => { if (e.key === "Enter") expose(); };
+let turb = 0, seen = false; new IntersectionObserver(es => seen = es[0].isIntersecting).observe($(".tray")); if (!still) (function wave() { if (!seen) return requestAnimationFrame(wave); turb += .0004; $("#turb").setAttribute("baseFrequency", `${0.012 + Math.sin(turb*7)*0.003} ${0.03 + Math.cos(turb*5)*0.006}`); requestAnimationFrame(wave); })();
+// 3. the clothesline, by the minutes they were really done
+const night = [["show-portrait","Krea",228],["show-dog","Krea",230],["show-hero","Krea",202],["show-landscape","Krea",200],["show-fantasy","MOSS",139],["show-street","Krea",241],["show-potter","Krea",248],["show-illustration-krea","Krea",210]];
+let at = 22*60+41, sec = 0;
+$("#cord").insertAdjacentHTML("beforeend", night.map(([n, m, s], i) => {
+  sec += s; const t = at + Math.round(sec/60), hh = String(Math.floor(t/60)%24).padStart(2,"0"), mm = String(t%60).padStart(2,"0");
+  const x = 3 + i * 12.2, y = 10 + Math.sin(((x + 6)/100)*Math.PI) * 12.5;
+  return `<div class="print" tabindex="0" role="button" aria-label="${m} print, done at ${hh}:${mm}" data-t="${hh}:${mm}" style="left:${x}%;top:${y}%;animation-delay:${-i*.7}s"><div class="peg"></div><img src="${P(n)}" alt=""><span class="tag">${hh}:${mm} · ${m}</span></div>`;
+}).join(""));
+$("#cord").onclick = e => { const p = e.target.closest(".print"); if (p) p.classList.toggle("kept"); };
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && e.target.dataset.t) $("#hour").textContent = e.target.dataset.t; }), { threshold:.9 });
+document.querySelectorAll(".print").forEach(p => { io.observe(p); p.onmouseenter = () => $("#hour").textContent = p.dataset.t; });
+// 4. rub the change
+const cv = $("#cv"), cx = cv.getContext("2d"), before = new Image(), after = new Image(), mask = document.createElement("canvas"); mask.width = 800; mask.height = 1000; const mx = mask.getContext("2d");
+before.src = P("portrait-big"); after.src = P("sweater-big");
+function paint() { cx.globalCompositeOperation = "source-over"; cx.drawImage(before, 0, 0, 800, 1000); const t = document.createElement("canvas"); t.width = 800; t.height = 1000; const tx = t.getContext("2d"); tx.drawImage(after, 0, 0, 800, 1000); tx.globalCompositeOperation = "destination-in"; tx.drawImage(mask, 0, 0); cx.drawImage(t, 0, 0); }
+let loaded = 0; before.onload = after.onload = () => { if (++loaded === 2) paint(); };
+let down = false;
+function rub(e) { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 800, y = (e.clientY - r.top) / r.height * 1000; const g = mx.createRadialGradient(x, y, 0, x, y, 70); g.addColorStop(0, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)"); mx.fillStyle = g; mx.beginPath(); mx.arc(x, y, 70, 0, 7); mx.fill(); paint(); }
+const fingers = () => cv.classList.contains("rubbing");
+cv.onpointerdown = e => { if (e.pointerType !== "mouse" && !fingers()) return; down = true; cv.setPointerCapture(e.pointerId); rub(e); };
+cv.onpointermove = e => { if (down) rub(e); }; cv.onpointerup = cv.onpointercancel = () => down = false;
+$("#rubbtn").onclick = () => { cv.classList.toggle("rubbing"); $("#rubbtn").textContent = fingers() ? "Done rubbing: scroll again" : "Rub with a finger"; };
+$("#again").onclick = () => { mx.clearRect(0, 0, 800, 1000); paint(); };
+// 5. the chemistry: what fits which Mac, measured on 2026-12-16
+const B = [
+  ["Qwen-Image 2.1","pictures, letters", {16:"under 2 min",24:"fits",36:"fits",48:"1 min 28 s"}, false, 12],
+  ["MOSS Image","pictures, changes", {16:"2 min 52 s · new pictures only",24:"fits",36:"fits",48:"2 min 16 s"}, true, 12],
+  ["Krea 2 Turbo","photographs", {16:"3 min 44 s",24:"fits",36:"fits",48:"3 min 48 s"}, "under USD 1 M a year", 12],
+  ["Ideogram 4.6","posters, words", {16:"3 min 57 s",24:"fits",36:"fits",48:"4 min 16 s"}, false, 12],
+  ["LTX-2.5","clips with sound", {36:"fits",48:"5–7 min a clip"}, "under USD 10 M a year", 24],
+  ["Stable Audio 3","music, sounds", {16:"30 s in 26 s",24:"30 s in 26 s",36:"30 s in 26 s",48:"30 s in 26 s"}, "under USD 1 M a year", 15],
+];
+let gb = 16, sell = false;
+function shelf() {
+  $("#shelf").innerHTML = B.map(([n, what, at, lic, need]) => {
+    const fits = at[gb], sold = sell && lic === false, limit = sell ? (lic === true ? "sell freely" : lic === false ? "research only, not for sale" : "sell while your business earns " + lic) : "";
+    return `<div class="bottle${fits ? "" : " no"}${sold ? " sold" : ""}"><div class="glass"><div class="fill" style="height:${Math.min(92, need / gb * 100 + 18)}%"></div><div class="paper">${n}<small>${what}</small></div></div><div class="t">${fits ? fits : "needs a larger Mac"}${limit ? `<br><span style="color:${sold ? "#E5675C" : "#B7AF9C"}">${limit}</span>` : ""}</div></div>`;
+  }).join("");
+  $("#needle").style.transform = `rotate(${ANG[gb]}deg)`; $("#gb").firstChild.textContent = gb; $("#dial").setAttribute("aria-valuenow", gb);
+  document.querySelectorAll("#dial span").forEach(x => x.classList.toggle("on", +x.dataset.gb === gb));
+}
+const ANG = {16:-122, 24:-42, 36:42, 48:122}, GBS = [16, 24, 36, 48];
+function aim(e) { const r = $("#dial").getBoundingClientRect(), a = Math.atan2(e.clientX - (r.left + r.width/2), -(e.clientY - (r.top + r.height/2))) * 180 / Math.PI;
+  const near = GBS.reduce((b, g) => Math.abs(ANG[g] - a) < Math.abs(ANG[b] - a) ? g : b, gb); if (near !== gb) { gb = near; shelf(); } }
+let turning = false;
+$("#dial").onpointerdown = e => { turning = true; $("#dial").setPointerCapture(e.pointerId); const n = e.target.dataset.gb; if (n) { gb = +n; shelf(); } else aim(e); };
+$("#dial").onpointermove = e => { if (turning) aim(e); };
+$("#dial").onpointerup = () => turning = false;
+$("#dial").onkeydown = e => { const i = GBS.indexOf(gb) + (e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 0); if (GBS[i]) { gb = GBS[i]; shelf(); e.preventDefault(); } };
+$("#sell").onclick = () => { sell = !sell; $("#sw").classList.toggle("on", sell); $("#sell").setAttribute("aria-checked", sell); shelf(); };
+shelf();
+// 6. the cable: the model comes in, then the cable can go
+let got = 0, here = false, cut = false, holdUntil = 0;
+const show = (big, small) => { $("#counter").firstChild.textContent = big; $("#counter").lastChild.textContent = small; };
+const bring = () => { const t = setInterval(() => { got = Math.min(12, got + 0.15 + Math.random() * 0.12); if (performance.now() > holdUntil) show(got.toFixed(1) + " GB", got < 12 ? "coming in: the first model, once · 12 GB" : "the model is here");
+  if (got >= 12) { clearInterval(t); here = true; $("#scissors").style.opacity = 1; $("#cuthint").textContent = "Now cut it: press the scissors."; } }, 60); };
+new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { bring(); o.disconnect(); } }, { threshold:.5 }).observe($("#cable"));
+$("#scissors").style.opacity = .6;
+$("#scissors").onclick = () => {
+  if (cut) return;
+  if (!here) { holdUntil = performance.now() + 2500; show(got.toFixed(1) + " GB", "not yet: the model is still coming in"); return; }
+  cut = true; $("#cuthint").innerHTML = 'The cable is cut.<button class="plug" id="plug" type="button">Plug it back</button>';
+  $("#wL").setAttribute("d", "M0,110 C200,60 300,160 470,210"); $("#wR").setAttribute("d", "M530,210 C700,60 800,160 1000,110");
+  show("0 bytes", "leave your Mac · the studio keeps drawing");
+  $("#plug").onclick = () => { cut = false; $("#wL").setAttribute("d", "M0,110 C200,60 300,160 500,110"); $("#wR").setAttribute("d", "M500,110 C700,60 800,160 1000,110"); show("12.0 GB", "the model is here"); $("#cuthint").textContent = "Now cut it: press the scissors."; };
+};
+// radio
+$("#radio").onclick = () => { const m = $("#music"); if (m.paused) { m.play(); $("#radio").classList.add("on"); $("#radio i").textContent = "❚❚"; } else { m.pause(); $("#radio").classList.remove("on"); $("#radio i").textContent = "▶"; } };
+</script>
+</body>
+</html>
